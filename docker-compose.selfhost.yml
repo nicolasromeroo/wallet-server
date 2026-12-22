@@ -62,7 +62,8 @@ services:
   # Nodo propio en tu tailnet (https://<TS_HOSTNAME>.<tailnet>.ts.net) con certificado
   # HTTPS de Tailscale: la app se puede instalar en el celular y no queda expuesta a
   # internet. Comparte la red del contenedor web, así que llega a nginx por 127.0.0.1:80.
-  # La primera vez, sin TS_AUTHKEY, imprime en los logs un link para autorizar el nodo.
+  # La primera vez se autoriza con TS_AUTHKEY (sin clave, imprime un link de login que
+  # vence en 60 s y el contenedor se reinicia con otro).
   tailscale:
     image: tailscale/tailscale:stable
     restart: unless-stopped

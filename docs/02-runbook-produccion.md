@@ -206,11 +206,9 @@ Las migraciones nuevas se aplican solas al arrancar la API.
 
 El stack trae su propio nodo de Tailscale (servicio `tailscale`, igual que horas-extra y mvcq): la app queda en `https://<TS_HOSTNAME>.<tu-tailnet>.ts.net`, con certificado HTTPS válido, y **no se expone a internet**. Solo entran los dispositivos de tu tailnet, y no hace falta abrir puertos en el router.
 
-1. **Autorizar el nodo (una sola vez).** Sin `TS_AUTHKEY`, el contenedor imprime un link:
-   ```bash
-   docker compose -f docker-compose.selfhost.yml logs tailscale | grep -A1 "To authenticate"
-   ```
-   Abrilo con tu cuenta de Tailscale. La sesión queda guardada en el volumen `tailscale-state`. Si preferís una auth key (Admin → Settings → Keys), ponela en `TS_AUTHKEY` antes de levantar.
+1. **Autorizar el nodo (una sola vez), con una auth key.** En el panel de Tailscale, *Settings → Keys → Generate auth key* (de un solo uso alcanza), pegala en `TS_AUTHKEY` dentro de `.env.docker` y levantá el stack. La sesión queda guardada en el volumen `tailscale-state`: después la clave ya no se usa y podés borrarla del archivo.
+
+   Sin clave, el contenedor imprime un link de login (`docker compose -f docker-compose.selfhost.yml logs tailscale | grep -A1 "To authenticate"`), pero espera solo **60 segundos**: si no lo abrís a tiempo, se reinicia y genera otro. Por eso conviene la auth key.
 2. **Celular.** Instalá la app de Tailscale, iniciá sesión con la misma cuenta y abrí `https://mango.<tu-tailnet>.ts.net` (el nombre completo aparece en la app de Tailscale o en `tailscale status`).
 3. **Instalarla como app.** En Android/Chrome: menú → "Instalar app". En iPhone/Safari: compartir → "Agregar a inicio". Funciona porque la URL es HTTPS.
 4. `PUBLIC_URL` en `.env.docker` tiene que incluir esa URL (CORS). Si la cambiás, volvé a correr `up -d`.
