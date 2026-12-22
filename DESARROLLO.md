@@ -13,6 +13,7 @@ npm ci
 npm run db:up                        # PostgreSQL 16 en localhost:5433 (wallet_dev + wallet_test)
 npx dotenv -e .env.development -- prisma migrate deploy
 npm run seed                         # opcional: demo@wallet.dev / demo1234
+npm run seed:showcase                # opcional: 6 meses de datos creíbles (capturas, demos): vitrina@mango.local / mango1234
 npm run start:dev                    # http://localhost:3000 · Swagger en /docs
 ```
 
@@ -35,6 +36,7 @@ npm ci && npm run dev                # http://localhost:5173
 | `prisma:migrate:deploy` | Aplicar migraciones pendientes (CI y producción) |
 | `prisma:migrate:status` | Estado de migraciones de la base de `DATABASE_URL` |
 | `seed` | Datos ficticios (se niega a correr en producción) |
+| `seed:showcase` | Cuenta vitrina con 6 meses de historia determinística, para capturas de la tienda y demos. `-- --reset` la borra y la regenera |
 | `ledger:migrate-legacy` | Migrar Gasto/Sueldo al ledger. Dry-run por defecto; `-- --apply` para aplicar |
 | `typecheck` | `tsc --noEmit` |
 | `lint:core` | ESLint estricto sobre el núcleo financiero (bloqueante en CI) |
