@@ -124,22 +124,35 @@ export class AuthService {
 
   /**
    * Borra los datos financieros del usuario (legacy y ledger). El orden respeta las FKs:
-   * asientos (con sus postings) → conciliaciones → cuentas contables → cuentas → categorías.
+   * planes de cuotas → asientos (con sus postings) → conciliaciones → cuentas contables
+   * → cuentas → categorías.
    */
-  private async deleteFinancialData(tx: Prisma.TransactionClient, userId: string) {
+  private async deleteFinancialData(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ) {
     await tx.note.deleteMany({ where: { userId } });
     await tx.gasto.deleteMany({ where: { userId } });
     await tx.sueldo.deleteMany({ where: { userId } });
     await tx.analyticsSnapshot.deleteMany({ where: { userId } });
+    // Los planes de cuotas apuntan a asientos y cuentas sin cascada (NoAction):
+    // van antes que ellos. Sus cuotas se borran en cascada.
+    await tx.installmentPlan.deleteMany({ where: { userId } });
     // Los reversos referencian al original: se borran primero.
-    await tx.journalEntry.deleteMany({ where: { userId, reversesId: { not: null } } });
-    await tx.journalEntry.deleteMany({ where: { userId, supersedesId: { not: null } } });
+    await tx.journalEntry.deleteMany({
+      where: { userId, reversesId: { not: null } },
+    });
+    await tx.journalEntry.deleteMany({
+      where: { userId, supersedesId: { not: null } },
+    });
     await tx.journalEntry.deleteMany({ where: { userId } });
     await tx.reconciliation.deleteMany({ where: { userId } });
     await tx.purchaseTemplate.deleteMany({ where: { userId } });
     await tx.ledgerAccount.deleteMany({ where: { userId } });
     await tx.financialAccount.deleteMany({ where: { userId } });
-    await tx.category.deleteMany({ where: { userId, parentId: { not: null } } });
+    await tx.category.deleteMany({
+      where: { userId, parentId: { not: null } },
+    });
     await tx.category.deleteMany({ where: { userId } });
   }
 }

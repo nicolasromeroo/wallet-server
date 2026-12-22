@@ -404,3 +404,40 @@ describe('Compromisos y disponible para gastar', () => {
     expect(c.lastInstallmentMonth).toBe(addMonths(cm, 7));
   });
 });
+
+describe('Borrar datos con cuotas (Google Play exige que la baja funcione)', () => {
+  async function withInstallments() {
+    const s = await newUser();
+    const visa = await card(s);
+    const tech = await cat(s, 'TECNOLOGIA');
+    await s
+      .post('/transactions/expenses', {
+        accountId: visa,
+        total: '90000',
+        description: 'Celular',
+        lines: [{ categoryId: tech, remainder: true }],
+        installments: { count: 3, installmentAmount: '30000' },
+      })
+      .expect(201);
+    expect((await s.get('/cards/plans').expect(200)).body).toHaveLength(1);
+    return s;
+  }
+
+  it('reiniciar datos borra también los planes de cuotas', async () => {
+    const s = await withInstallments();
+    await s.del('/auth/reset-data').expect(200);
+    expect((await s.get('/cards/plans').expect(200)).body).toHaveLength(0);
+  });
+
+  it('eliminar la cuenta funciona aunque haya compras en cuotas', async () => {
+    const s = await withInstallments();
+    const me = (await s.get('/auth/profile').expect(200)).body as {
+      id: string;
+    };
+    await s.del('/auth/account').expect(200);
+    expect(await prisma.user.findUnique({ where: { id: me.id } })).toBeNull();
+    expect(
+      await prisma.installmentPlan.count({ where: { userId: me.id } }),
+    ).toBe(0);
+  });
+});
