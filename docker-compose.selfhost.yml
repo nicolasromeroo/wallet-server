@@ -1,11 +1,12 @@
-# Wallet completa en tu propia máquina: base de datos + API + web.
+# Mango completa en tu propia máquina: base de datos + API + web + Tailscale.
 # Uso (desde wallet-server/):
 #   cp .env.docker.example .env.docker   # y completá JWT_SECRET y POSTGRES_PASSWORD
 #   docker compose -f docker-compose.selfhost.yml --env-file .env.docker up -d --build
-# Abrí http://localhost:8080 (o http://<IP-de-esta-PC>:8080 desde otro dispositivo).
+# En esta PC: http://localhost:${WEB_PORT}. Desde tus dispositivos (celular incluido),
+# por Tailscale y con HTTPS: https://<TS_HOSTNAME>.<tu-tailnet>.ts.net
 # Requiere el frontend clonado al lado: ../wallet-frnt-v1
-# Ver docs/02-runbook-produccion.md, sección "Desplegar en Docker".
-name: wallet-selfhost
+# Ver docs/02-runbook-produccion.md, sección "B. Docker en tu propia máquina".
+name: mango
 
 services:
   db:
@@ -53,8 +54,32 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # Solo en esta PC por defecto: desde afuera se entra por Tailscale (sin abrir puertos).
+    # WEB_BIND=0.0.0.0 la publica también en la red local.
     ports:
-      - '${WEB_PORT:-8080}:80'
+      - '${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80'
+
+  # Nodo propio en tu tailnet (https://<TS_HOSTNAME>.<tailnet>.ts.net) con certificado
+  # HTTPS de Tailscale: la app se puede instalar en el celular y no queda expuesta a
+  # internet. Comparte la red del contenedor web, así que llega a nginx por 127.0.0.1:80.
+  # La primera vez, sin TS_AUTHKEY, imprime en los logs un link para autorizar el nodo.
+  tailscale:
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    network_mode: service:web
+    depends_on:
+      - web
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:-mango}
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      # Con la sesión ya guardada en el volumen no vuelve a usar la auth key.
+      TS_AUTH_ONCE: 'true'
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: 'true'
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
 
   # Backup diario de la base en ./backups (se guardan los últimos 14).
   backup:
@@ -77,3 +102,4 @@ services:
 
 volumes:
   db-data:
+  tailscale-state:

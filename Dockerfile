@@ -24,6 +24,8 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --chown=node:node package.json ./
 COPY --chown=node:node scripts ./scripts
+# Por si el repo se clonó en Windows con CRLF (ver .gitattributes): bash los necesita en LF.
+RUN sed -i 's/\r$//' scripts/*.sh
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

@@ -134,8 +134,9 @@ El proveedor de base gestionada suele ofrecer backups automáticos; confirmá re
 Levanta todo en tu PC (o en una Raspberry Pi / VPS): base de datos, API, web y backups diarios. Archivos: [`docker-compose.selfhost.yml`](../docker-compose.selfhost.yml), [`Dockerfile`](../Dockerfile) del backend y `Dockerfile` + `nginx.conf` del frontend.
 
 ```
-navegador ──► web (nginx, puerto 8080) ──► /       → frontend compilado
-                                        └─► /api/* → api (NestJS, 3000) ──► db (PostgreSQL)
+celular / notebook ──(Tailscale, HTTPS)──► tailscale ─┐
+esta PC ──► http://localhost:WEB_PORT ────────────────┴─► web (nginx) ──► /       → frontend compilado
+                                                                    └─► /api/* → api (NestJS, 3000) ──► db (PostgreSQL)
 backup ──► pg_dump diario de db en ./backups (últimos 14)
 ```
 
@@ -172,7 +173,9 @@ docker compose -f docker-compose.selfhost.yml ps        # api y web deben decir 
 docker compose -f docker-compose.selfhost.yml logs api  # debe terminar con "[release] Listo." y "Escuchando en puerto 3000"
 ```
 
-Abrí **http://localhost:8080** y creá tu usuario. La primera vez tarda unos minutos en compilar las imágenes.
+Abrí **http://localhost:8080** (o el `WEB_PORT` que hayas elegido) y creá tu usuario. La primera vez tarda unos minutos en compilar las imágenes.
+
+> Para reconstruir, usá siempre `up -d --build` sin nombrar un servicio. El contenedor `tailscale` comparte la red de `web`: si recreás solo `web`, Tailscale queda desconectado hasta que lo recrees (`up -d --force-recreate tailscale`).
 
 ### 3. (Opcional) Traer datos existentes
 
@@ -199,20 +202,22 @@ docker compose -f docker-compose.selfhost.yml --env-file .env.docker up -d --bui
 
 Las migraciones nuevas se aplican solas al arrancar la API.
 
-### 5. Usarla desde el celular
+### 5. Usarla desde el celular (Tailscale)
 
-**En tu casa (mismo Wi-Fi):** buscá la IP de la PC con `hostname -I` (por ejemplo `192.168.1.50`) y abrí `http://192.168.1.50:8080`. Si no carga, permití el puerto: `sudo ufw allow 8080/tcp`.
+El stack trae su propio nodo de Tailscale (servicio `tailscale`, igual que horas-extra y mvcq): la app queda en `https://<TS_HOSTNAME>.<tu-tailnet>.ts.net`, con certificado HTTPS válido, y **no se expone a internet**. Solo entran los dispositivos de tu tailnet, y no hace falta abrir puertos en el router.
 
-**Desde afuera — Tailscale (recomendado):**
+1. **Autorizar el nodo (una sola vez).** Sin `TS_AUTHKEY`, el contenedor imprime un link:
+   ```bash
+   docker compose -f docker-compose.selfhost.yml logs tailscale | grep -A1 "To authenticate"
+   ```
+   Abrilo con tu cuenta de Tailscale. La sesión queda guardada en el volumen `tailscale-state`. Si preferís una auth key (Admin → Settings → Keys), ponela en `TS_AUTHKEY` antes de levantar.
+2. **Celular.** Instalá la app de Tailscale, iniciá sesión con la misma cuenta y abrí `https://mango.<tu-tailnet>.ts.net` (el nombre completo aparece en la app de Tailscale o en `tailscale status`).
+3. **Instalarla como app.** En Android/Chrome: menú → "Instalar app". En iPhone/Safari: compartir → "Agregar a inicio". Funciona porque la URL es HTTPS.
+4. `PUBLIC_URL` en `.env.docker` tiene que incluir esa URL (CORS). Si la cambiás, volvé a correr `up -d`.
 
-1. Instalá Tailscale en la PC: `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`.
-2. Instalá la app de Tailscale en el celular e iniciá sesión con la misma cuenta.
-3. Desde cualquier red, abrí `http://<nombre-de-la-pc>:8080` (el nombre figura en la app de Tailscale).
-4. Para HTTPS (permite "Agregar a pantalla de inicio"): `sudo tailscale serve --bg 8080` y usá la URL `https://<nombre-de-la-pc>.<tu-tailnet>.ts.net`. Agregá esa URL a `PUBLIC_URL` en `.env.docker` y volvé a ejecutar `up -d`.
+**Red local sin Tailscale:** `WEB_BIND=0.0.0.0` publica la web en `http://<IP-de-la-PC>:WEB_PORT`. Sin HTTPS no se puede instalar como app.
 
-Así la app **no queda expuesta a internet**: solo entran tus dispositivos. No abras puertos en el router.
-
-Alternativa si necesitás un link público: Cloudflare Tunnel con tu dominio, protegido con Cloudflare Access para que solo entres vos.
+**Requisito del tailnet:** MagicDNS y "HTTPS Certificates" activados (Admin → DNS). Ya lo están si otro nodo tuyo sirve HTTPS con `tailscale serve`.
 
 ### 6. Backups y restauración
 
@@ -232,6 +237,7 @@ Alternativa si necesitás un link público: Cloudflare Tunnel con tu dominio, pr
 |---|---|
 | Ver estado | `docker compose -f docker-compose.selfhost.yml ps` |
 | Logs en vivo | `docker compose -f docker-compose.selfhost.yml logs -f api` |
+| Estado de Tailscale | `docker compose -f docker-compose.selfhost.yml exec tailscale tailscale status` |
 | Apagar (conserva datos) | `docker compose -f docker-compose.selfhost.yml down` |
 | Borrar todo, **datos incluidos** | `docker compose -f docker-compose.selfhost.yml down -v` |
 
