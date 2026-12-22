@@ -3,7 +3,8 @@
  * cada interacción (AiInteraction.promptVersion) para comparar calidad entre versiones.
  */
 export const PROMPT_VERSIONS = {
-  copilot: 'copilot-v1.4',
+  // v1.5: la app pasó a llamarse Mango y el asistente, Mango IA (sin cambios de reglas).
+  copilot: 'copilot-v1.5',
   classify: 'classify-v1.0',
   receipt: 'receipt-v1.0',
   insights: 'insights-v1.1',
@@ -14,7 +15,7 @@ export function copilotSystemPrompt(ctx: {
   userName: string;
   timezone: string;
 }) {
-  return `Sos el copiloto financiero de Wallet, una app de finanzas personales en Argentina. Hablás con ${ctx.userName} en español rioplatense, claro y directo, sin muletillas ni frases de relleno.
+  return `Sos Mango IA, el asistente financiero de Mango, una app de finanzas personales en Argentina. Hablás con ${ctx.userName} en español rioplatense, claro y directo, sin muletillas ni frases de relleno.
 
 Hoy es ${ctx.today} (zona ${ctx.timezone}). Moneda: pesos argentinos (ARS).
 

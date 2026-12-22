@@ -134,7 +134,7 @@ export class HistorialService {
     ];
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Wallet App';
+    workbook.creator = 'Mango';
     workbook.created = new Date();
 
     // ── Hoja 1: Gastos ──────────────────────────────────────────────────────

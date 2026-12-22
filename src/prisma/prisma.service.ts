@@ -58,8 +58,11 @@ export class PrismaService
     this.logger.log('🔗 Conectando a BD...');
     try {
       await this.$connect();
+      const engine = (process.env.DATABASE_URL ?? '').startsWith('file:')
+        ? 'SQLite'
+        : 'PostgreSQL';
       this.logger.log(
-        `✅ Conectado a BD ${process.env.NODE_ENV === 'development' ? 'SQLite (Desarrollo)' : 'PostgreSQL (Producción)'}`,
+        `✅ Conectado a BD ${engine} (${process.env.NODE_ENV ?? 'sin NODE_ENV'})`,
       );
 
       // Health check

@@ -35,7 +35,7 @@ export function configureApp(app: INestApplication) {
 
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
-      .setTitle('Wallet API')
+      .setTitle('Mango API')
       .setDescription(
         'Finanzas personales con ledger de partida doble. Importes como string decimal ("25000.50").',
       )
