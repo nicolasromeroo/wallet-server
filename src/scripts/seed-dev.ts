@@ -11,6 +11,7 @@ import { ConfigModule } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import * as bcrypt from 'bcrypt';
 import { AccountsService } from 'src/accounts/accounts.service';
+import { InstallmentsService } from 'src/cards/installments.service';
 import { LedgerModule } from 'src/ledger/ledger.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -26,7 +27,12 @@ import { TransactionsService } from 'src/transactions/transactions.service';
     PrismaModule,
     LedgerModule,
   ],
-  providers: [AccountsService, TransactionsService, ReconciliationService],
+  providers: [
+    AccountsService,
+    TransactionsService,
+    ReconciliationService,
+    InstallmentsService,
+  ],
 })
 class SeedModule {}
 
