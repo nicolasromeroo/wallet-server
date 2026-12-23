@@ -14,6 +14,11 @@ export interface AiConfig {
   model: string;
   /** Modelo con visión para tickets (por defecto, el mismo). */
   visionModel: string;
+  /**
+   * Modelo al que se pasa cuando el principal está saturado (503), sin cupo
+   * (429) o no responde a tiempo. null = sin respaldo.
+   */
+  fallbackModel: string | null;
   timeoutMs: number;
   /** USD por millón de tokens, para estimar costo por consulta (0 = desconocido/gratis). */
   costInputPerMTok: number;
@@ -22,12 +27,15 @@ export interface AiConfig {
 
 const PRESETS: Record<
   Exclude<AiProviderName, 'custom'>,
-  { baseUrl: string; model: string }
+  { baseUrl: string; model: string; fallbackModel?: string }
 > = {
-  // Flash estable más reciente según la documentación de Gemini (consultada el 29/11/2026). Tiene capa gratuita.
+  // Probado el 23/12/2026 con una clave de la capa gratuita: los "flash" grandes
+  // (3.5 a 3.8) devolvían 503/429 o tardaban más de 45 s; los "lite" leían
+  // tickets en ~2 s y usaban herramientas bien.
   gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-3.5-flash-lite',
+    fallbackModel: 'gemini-3.1-flash-lite',
   },
   openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
   groq: {
@@ -46,6 +54,12 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     null;
   const baseUrl = (env.AI_BASE_URL || preset?.baseUrl || '').replace(/\/$/, '');
   const model = env.AI_MODEL || preset?.model || '';
+  // AI_FALLBACK_MODEL=none desactiva el respaldo del preset.
+  const fallbackEnv = env.AI_FALLBACK_MODEL?.trim();
+  const fallbackModel =
+    fallbackEnv === 'none'
+      ? null
+      : fallbackEnv || preset?.fallbackModel || null;
   // Ollama local no necesita clave; el resto sí.
   const enabled = !!baseUrl && !!model && (provider === 'ollama' || !!apiKey);
   return {
@@ -55,6 +69,7 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     apiKey,
     model,
     visionModel: env.AI_VISION_MODEL || model,
+    fallbackModel,
     timeoutMs: Number(env.AI_TIMEOUT_MS) || 45_000,
     costInputPerMTok: Number(env.AI_COST_INPUT_PER_MTOK) || 0,
     costOutputPerMTok: Number(env.AI_COST_OUTPUT_PER_MTOK) || 0,

@@ -72,8 +72,9 @@ const RETRIES = 2;
 
 /**
  * Cliente HTTP mínimo para el endpoint `/chat/completions` compatible con OpenAI.
- * Timeout por request, reintentos con backoff ante 429/5xx/timeouts, y errores
- * tipados. Nunca loguea el contenido de los mensajes (son datos financieros).
+ * Timeout por request, reintentos con backoff ante 429/5xx/timeouts (pasando al
+ * modelo de respaldo si hay uno configurado), y errores tipados. Nunca loguea
+ * el contenido de los mensajes (son datos financieros).
  */
 @Injectable()
 export class OpenAiCompatibleProvider extends LlmProvider {
@@ -105,10 +106,14 @@ export class OpenAiCompatibleProvider extends LlmProvider {
       }),
     };
 
+    const fallback = this.config.fallbackModel;
     let lastError: AiProviderError | null = null;
+    let switched = false;
     for (let attempt = 0; attempt <= RETRIES; attempt++) {
-      if (attempt > 0)
+      // Al pasar al modelo de respaldo no se espera: el principal es el que estaba saturado.
+      if (attempt > 0 && !switched)
         await sleep(800 * 2 ** (attempt - 1) + Math.random() * 300);
+      switched = false;
       try {
         return await this.once(body);
       } catch (e) {
@@ -119,9 +124,19 @@ export class OpenAiCompatibleProvider extends LlmProvider {
         const retryable = ['timeout', 'rate_limited', 'upstream'].includes(
           lastError.kind,
         );
-        if (!retryable) throw lastError;
+        if (!retryable || attempt === RETRIES) throw lastError;
+        // Saturado (503), sin cupo (429) o lento: el mismo modelo no suele
+        // recuperarse en segundos, así que el siguiente intento va al respaldo.
+        if (fallback && body.model !== fallback) {
+          this.logger.warn(
+            `${String(body.model)} no disponible (${lastError.kind}); paso a ${fallback}`,
+          );
+          body.model = fallback;
+          switched = true;
+          continue;
+        }
         this.logger.warn(
-          `Reintento ${attempt + 1}/${RETRIES}: ${lastError.kind}`,
+          `Reintento ${attempt + 1}/${RETRIES} con ${String(body.model)}: ${lastError.kind}`,
         );
       }
     }
